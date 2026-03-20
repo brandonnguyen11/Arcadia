@@ -1,0 +1,117 @@
+// prisma/schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  designs Design[]
+
+  @@map("users")
+}
+
+model Design {
+  id          String       @id @default(cuid())
+  userId      String?
+  title       String       @default("Untitled Design")
+  status      DesignStatus @default(PENDING)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  // User inputs
+  visionText        String?   @db.Text
+  architecturalStyle String[]
+  ambianceTags      String[]
+  sustainabilityFeatures String[]
+  budgetTier        String?
+
+  // Specifications
+  squareFootage Int?
+  bedrooms      Int?
+  bathrooms     Float?
+  stories       Int?
+  rooms         String[]
+  lotType       String?
+  climate       String?
+  orientation   String?
+
+  // Uploaded inspiration images (stored as base64 refs or S3 keys)
+  inspirationImages InspirationImage[]
+
+  // AI Generated outputs
+  aiConceptName   String?
+  aiDescription   String?   @db.Text
+  aiFloorPlanSvg  String?   @db.Text
+  aiMaterials     Json?     // array of { name, color, hex }
+  aiSpecifications Json?    // structured specs object
+  generationStages Json?    // progress tracking
+
+  // Generated renders
+  renders DesignRender[]
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@map("designs")
+}
+
+model InspirationImage {
+  id        String   @id @default(cuid())
+  designId  String
+  url       String   // S3 key or base64 data URL
+  mimeType  String
+  size      Int
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+
+  // Claude's analysis of this image
+  analysisResult Json?
+
+  design Design @relation(fields: [designId], references: [id], onDelete: Cascade)
+
+  @@map("inspiration_images")
+}
+
+model DesignRender {
+  id         String     @id @default(cuid())
+  designId   String
+  viewType   ViewType
+  label      String
+  imageUrl   String     // DALL-E generated image URL or S3 key
+  prompt     String?    @db.Text  // the exact prompt used
+  createdAt  DateTime   @default(now())
+  order      Int        @default(0)
+
+  design Design @relation(fields: [designId], references: [id], onDelete: Cascade)
+
+  @@map("design_renders")
+}
+
+enum DesignStatus {
+  PENDING
+  ANALYZING
+  PLANNING
+  RENDERING
+  COMPLETE
+  FAILED
+}
+
+enum ViewType {
+  EXTERIOR_HERO
+  EXTERIOR_BACK
+  INTERIOR_LIVING
+  INTERIOR_KITCHEN
+  INTERIOR_MASTER
+  INTERIOR_DINING
+  COURTYARD
+  AERIAL
+}
